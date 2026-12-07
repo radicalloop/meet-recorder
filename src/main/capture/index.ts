@@ -1,18 +1,10 @@
-// Registers the capture IPC (source listing/selection) and the display-media handler
-// that answers the renderer's getDisplayMedia with the chosen source plus system
-// audio where the platform supports it: loopback on Windows, and on macOS 15+ through the
-// native system picker (Electron 44 returns a silent track for loopback with a custom picker
-// on macOS — electron/electron#52738 — so the app's own source grid is skipped there).
+// Electron 44’s macOS system picker can omit the requested audio track (#44685).
+// Use the selected desktop source with an explicit playback loopback grant.
 import { app, BrowserWindow, desktopCapturer, ipcMain, session } from 'electron'
 import { IPC } from '../../shared/ipc'
 import type { CaptureSource } from '../../shared/types'
 
 const PORTAL_SOURCE_ID = 'portal'
-
-/** Platforms where the OS dialog chooses the source instead of the app's grid. */
-function usesSystemDialog(): boolean {
-  return isWayland() || process.platform === 'darwin'
-}
 
 function isWayland(): boolean {
   return (
@@ -22,10 +14,19 @@ function isWayland(): boolean {
 }
 
 /**
- * Chromium flags needed for screen capture on Linux (PipeWire/Wayland).
+ * Configure Chromium's platform capture backends.
  * Call before app.whenReady().
  */
 export function applyCaptureCommandLineSwitches(): void {
+  if (process.platform === 'darwin') {
+    // Meet can play through headphones independently of the Mac's default output.
+    // Ask Core Audio to tap playback across devices, including after route changes.
+    const enabled = app.commandLine.getSwitchValue('enable-features')
+    app.commandLine.appendSwitch(
+      'enable-features',
+      [enabled, 'MacCatapCaptureAllDevices'].filter(Boolean).join(',')
+    )
+  }
   if (process.platform === 'linux') {
     app.commandLine.appendSwitch('enable-features', 'WebRTCPipeWireCapturer')
   }
@@ -35,14 +36,13 @@ export function registerCapture(): void {
   let selected: { id: string; name: string } | null = null
 
   ipcMain.handle(IPC.captureListSources, async (): Promise<CaptureSource[]> => {
-    if (usesSystemDialog()) {
-      // The xdg-desktop-portal (Wayland) or macOS picker owns source selection; getSources
+    if (isWayland()) {
+      // The Wayland portal owns source selection; getSources
       // here would pop the system dialog. Defer it to the display-media handler.
       return [
         {
           id: PORTAL_SOURCE_ID,
-          name:
-            process.platform === 'darwin' ? 'Choose in macOS dialog' : 'Choose in system dialog',
+          name: 'Choose in system dialog',
           kind: 'screen',
           thumbnailDataUrl: ''
         }
@@ -109,7 +109,6 @@ export function registerCapture(): void {
             video = { id: sources[0].id, name: sources[0].name }
           }
           // Linux has no loopback; the renderer falls back to a PipeWire/Pulse monitor.
-          // On macOS < 15 (no system picker) loopback may come back silent; the renderer warns.
           const wantAudio = request.audioRequested && process.platform !== 'linux'
           callback({ video, ...(wantAudio ? { audio: 'loopback' } : {}) })
         } catch {
@@ -117,8 +116,6 @@ export function registerCapture(): void {
         }
       })()
     },
-    // macOS 15+: native picker, which also grants the System Audio Recording permission.
-    // Older macOS and other platforms fall back to the handler above.
-    { useSystemPicker: process.platform === 'darwin' }
+    { useSystemPicker: false }
   )
 }

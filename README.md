@@ -72,9 +72,8 @@ To remove your local session data, delete the corresponding session folder.
 - **macOS**: on first use you'll be prompted for **Microphone** and **Screen & System Audio
   Recording** (System Settings → Privacy & Security). macOS may periodically ask you to
   reconfirm screen recording permission. Restart the app after granting it.
-  Recording the other participants' audio needs **macOS 15 or later**: when you click Start,
-  pick the screen or window in the macOS picker, which also grants system-audio access. On
-  older macOS only your microphone is captured.
+  Choose the screen or meeting window in Meet Recorder. The app requests system playback
+  audio separately from your microphone so both sides can be recorded with headphones.
 - **Windows**: choose your screen or window in Meet Recorder. Enable microphone access for
   desktop apps in Windows settings if needed.
 - **Linux**: on Wayland the system **portal dialog** appears to pick the screen/window
