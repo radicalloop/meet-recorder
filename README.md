@@ -150,3 +150,7 @@ See [the security policy](SECURITY.md) for private vulnerability reports.
 ## License
 
 [MIT](LICENSE)
+
+## Built by RadicalLoop
+
+meet-recorder is built and maintained by [RadicalLoop](https://www.radicalloop.com), a custom software and AI agent development studio.
